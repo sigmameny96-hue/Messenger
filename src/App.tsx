@@ -20,7 +20,19 @@ import {
   orderBy,
   serverTimestamp,
 } from 'firebase/firestore'
+import {
+  Search,
+  MessageCircle,
+  Users,
+  UserRound,
+  LogOut,
+  ArrowLeft,
+  Send,
+  Sparkles,
+  Plus,
+} from 'lucide-react'
 import { auth, db } from './firebase'
+import './App.css'
 
 type Profile = {
   uid: string
@@ -42,6 +54,26 @@ type Message = {
   createdAt?: any
 }
 
+function getTime(value: any) {
+  if (!value) return ''
+  const date = value.toDate ? value.toDate() : new Date(value)
+  if (isNaN(date.getTime())) return ''
+  return date.toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}
+
+function Avatar({ name, big = false }: { name: string; big?: boolean }) {
+  const initials = (name || '?').slice(0, 1).toUpperCase()
+  return (
+    <div className={`avatar ${big ? 'avatar-big' : ''}`}>
+      {initials}
+      <span className="avatar-glow" />
+    </div>
+  )
+}
+
 export default function App() {
   const [user, setUser] = useState<User | null>(null)
   const [email, setEmail] = useState('')
@@ -55,6 +87,7 @@ export default function App() {
   const [search, setSearch] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [page, setPage] = useState<'chats' | 'contacts' | 'profile'>('chats')
 
   const filteredUsers = users.filter(profile => {
     const value = search.trim().toLowerCase().replace(/^@/, '')
@@ -63,6 +96,25 @@ export default function App() {
       profile.displayName?.toLowerCase().includes(value)
     )
   })
+
+  const filteredChats = chats.filter(chat => {
+    const otherUid = chat.participants.find(id => id !== user?.uid)
+    const profile = users.find(u => u.uid === otherUid)
+    const value = search.trim().toLowerCase().replace(/^@/, '')
+    return (
+      profile?.username?.toLowerCase().includes(value) ||
+      profile?.displayName?.toLowerCase().includes(value) ||
+      chat.lastMessage?.toLowerCase().includes(value)
+    )
+  })
+
+  const activeProfile = activeChat
+    ? users.find(
+        u =>
+          activeChat.participants.includes(u.uid) &&
+          u.uid !== user?.uid
+      )
+    : null
 
   useEffect(() => {
     return onAuthStateChanged(auth, async currentUser => {
@@ -124,25 +176,29 @@ export default function App() {
       where('participants', 'array-contains', user.uid)
     )
 
-    return onSnapshot(q, snapshot => {
-      const list = snapshot.docs.map(d => ({
-        id: d.id,
-        ...d.data(),
-      })) as Chat[]
+    return onSnapshot(
+      q,
+      snapshot => {
+        const list = snapshot.docs.map(d => ({
+          id: d.id,
+          ...d.data(),
+        })) as Chat[]
 
-      list.sort(
-        (a, b) =>
-          (b.lastMessageAt?.seconds || 0) -
-          (a.lastMessageAt?.seconds || 0)
-      )
+        list.sort(
+          (a, b) =>
+            (b.lastMessageAt?.seconds || 0) -
+            (a.lastMessageAt?.seconds || 0)
+        )
 
-      setChats(list)
+        setChats(list)
 
-      if (activeChat) {
-        const updated = list.find(c => c.id === activeChat.id)
-        if (updated) setActiveChat(updated)
-      }
-    }, e => setError(e.message))
+        if (activeChat) {
+          const updated = list.find(c => c.id === activeChat.id)
+          if (updated) setActiveChat(updated)
+        }
+      },
+      e => setError(e.message)
+    )
   }, [user, activeChat?.id])
 
   useEffect(() => {
@@ -156,18 +212,25 @@ export default function App() {
       orderBy('createdAt', 'asc')
     )
 
-    return onSnapshot(q, snapshot => {
-      setMessages(
-        snapshot.docs.map(d => ({
-          id: d.id,
-          ...d.data(),
-        })) as Message[]
-      )
-    }, e => setError(e.message))
+    return onSnapshot(
+      q,
+      snapshot => {
+        setMessages(
+          snapshot.docs.map(d => ({
+            id: d.id,
+            ...d.data(),
+          })) as Message[]
+        )
+      },
+      e => setError(e.message)
+    )
   }, [user, activeChat?.id])
 
   async function register() {
-    if (!email || !password) return setError('Заполни все поля')
+    if (!email || !password) {
+      setError('Заполни все поля')
+      return
+    }
 
     try {
       setLoading(true)
@@ -181,7 +244,10 @@ export default function App() {
   }
 
   async function login() {
-    if (!email || !password) return setError('Заполни все поля')
+    if (!email || !password) {
+      setError('Заполни все поля')
+      return
+    }
 
     try {
       setLoading(true)
@@ -218,6 +284,7 @@ export default function App() {
         id: chatId,
         participants,
       })
+      setPage('chats')
     } catch (e: any) {
       setError(e.message)
     }
@@ -255,19 +322,30 @@ export default function App() {
   if (!user) {
     return (
       <main className="auth-page">
-        <div className="auth-card">
-          <h1>Messenger</h1>
-          <p>Общайся с друзьями</p>
+        <div className="auth-decoration decoration-one" />
+        <div className="auth-decoration decoration-two" />
 
+        <div className="auth-card">
+          <div className="brand-icon">
+            <MessageCircle size={30} />
+          </div>
+          <div className="auth-brand">NEXUS</div>
+          <h1>Твоё общение начинается здесь</h1>
+          <p className="auth-subtitle">
+            Общайся, находи друзей и оставайся на связи
+          </p>
+
+          <label>Email</label>
           <input
-            placeholder="Email"
+            placeholder="name@example.com"
             type="email"
             value={email}
             onChange={e => setEmail(e.target.value)}
           />
 
+          <label>Пароль</label>
           <input
-            placeholder="Пароль"
+            placeholder="Введи пароль"
             type="password"
             value={password}
             onChange={e => setPassword(e.target.value)}
@@ -275,16 +353,11 @@ export default function App() {
 
           {error && <div className="error">{error}</div>}
 
-          <button onClick={login} disabled={loading}>
-            Войти
+          <button className="primary-button auth-submit" onClick={login} disabled={loading}>
+            {loading ? 'Подожди...' : 'Войти'}
           </button>
-
-          <button
-            className="secondary"
-            onClick={register}
-            disabled={loading}
-          >
-            Зарегистрироваться
+          <button className="auth-register" onClick={register} disabled={loading}>
+            Создать аккаунт
           </button>
         </div>
       </main>
@@ -292,122 +365,220 @@ export default function App() {
   }
 
   return (
-    <div className="app">
-      <header className="topbar">
-        <div>
-          <h2>Messenger</h2>
-          <small>@{username}</small>
+    <main className={`app-shell ${activeChat ? 'has-active-chat' : ''}`}>
+      <aside className="sidebar">
+        <div className="brand-row">
+          <div className="brand-icon small-brand">
+            <MessageCircle size={22} />
+          </div>
+          <div>
+            <div className="brand-name">NEXUS</div>
+            <div className="brand-caption">MESSENGER</div>
+          </div>
+          <span className="brand-sparkle"><Sparkles size={17} /></span>
         </div>
 
-        <button className="logout" onClick={() => signOut(auth)}>
-          Выйти
-        </button>
-      </header>
+        <div className="sidebar-heading">
+          <div>
+            <h2>{page === 'contacts' ? 'Контакты' : page === 'profile' ? 'Профиль' : 'Сообщения'}</h2>
+            <p>Всегда на связи</p>
+          </div>
+          <button
+            className="icon-button add-button"
+            onClick={() => setPage('contacts')}
+            title="Найти пользователя"
+          >
+            <Plus size={21} />
+          </button>
+        </div>
 
-      {error && <div className="error">{error}</div>}
-
-      <div className="layout">
-        <aside className="sidebar">
-          <h3>Мои чаты</h3>
-
-          {chats.length === 0 && (
-            <p className="empty">У тебя пока нет чатов</p>
-          )}
-
-          {chats.map(chat => {
-            const otherUid = chat.participants.find(id => id !== user.uid)
-            const profile = users.find(u => u.uid === otherUid)
-
-            return (
-              <button
-                className={`chat-item ${activeChat?.id === chat.id ? 'selected' : ''}`}
-                key={chat.id}
-                onClick={() => setActiveChat(chat)}
-              >
-                <b>{profile?.username || 'Пользователь'}</b>
-                <small>{chat.lastMessage || 'Начните общение'}</small>
-              </button>
-            )
-          })}
-
-          <h3>Поиск пользователей</h3>
-
+        <div className="search-box">
+          <Search size={18} />
           <input
             type="search"
-            placeholder="🔎 Имя или @username"
+            placeholder={page === 'contacts' ? 'Поиск контактов...' : 'Поиск чатов...'}
             value={search}
             onChange={e => setSearch(e.target.value)}
           />
-
-          {filteredUsers.length === 0 && (
-            <p className="empty">
-              {search.trim()
-                ? 'Пользователи не найдены'
-                : 'Пока никого нет. Зарегистрируй второй аккаунт.'}
-            </p>
+          {search && (
+            <button onClick={() => setSearch('')}>×</button>
           )}
+        </div>
 
-          {filteredUsers.map(profile => (
-            <button
-              className="chat-item"
-              key={profile.uid}
-              onClick={() => openChat(profile)}
-            >
-              <b>@{profile.username}</b>
-              <small>{profile.displayName}</small>
-              <small>Начать переписку</small>
-            </button>
-          ))}
-        </aside>
+        {page === 'chats' && (
+          <>
+            <div className="section-label">НЕДАВНИЕ ЧАТЫ</div>
+            <div className="sidebar-list">
+              {filteredChats.length === 0 && (
+                <div className="empty-state">
+                  <MessageCircle size={27} />
+                  <b>Пока тихо</b>
+                  <span>Найди пользователя и начни общение</span>
+                  <button onClick={() => setPage('contacts')}>Найти людей</button>
+                </div>
+              )}
 
-        <section className="chat">
-          {!activeChat ? (
-            <div className="welcome">
-              <h2>Добро пожаловать!</h2>
-              <p>Найди пользователя и начни общение.</p>
-            </div>
-          ) : (
-            <>
-              <div className="chat-header">
-                <button onClick={() => setActiveChat(null)}>←</button>
-                <b>
-                  @{users.find(
-                    u =>
-                      activeChat.participants.includes(u.uid) &&
-                      u.uid !== user.uid
-                  )?.username || 'Чат'}
-                </b>
-              </div>
+              {filteredChats.map(chat => {
+                const otherUid = chat.participants.find(id => id !== user.uid)
+                const profile = users.find(u => u.uid === otherUid)
+                const name = profile?.displayName || profile?.username || 'Пользователь'
 
-              <div className="messages">
-                {messages.map(msg => (
-                  <div
-                    key={msg.id}
-                    className={`message ${msg.senderId === user.uid ? 'mine' : 'theirs'}`}
+                return (
+                  <button
+                    className={`chat-item ${activeChat?.id === chat.id ? 'selected' : ''}`}
+                    key={chat.id}
+                    onClick={() => setActiveChat(chat)}
                   >
-                    {msg.text}
-                  </div>
-                ))}
-              </div>
+                    <Avatar name={name} />
+                    <span className="chat-item-info">
+                      <span className="chat-item-top">
+                        <b>{name}</b>
+                        <small>{getTime(chat.lastMessageAt)}</small>
+                      </span>
+                      <span className="chat-preview">
+                        {chat.lastMessage || 'Начните общение'}
+                      </span>
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          </>
+        )}
 
-              <form
-                className="send-box"
-                onSubmit={e => {
-                  e.preventDefault()
-                  sendMessage()
-                }}
-              >
-                <input
-                  placeholder="Напиши сообщение..."
-                  value={message}
-                  onChange={e => setMessage(e.target.value)}
-                />
-                <button type="submit">➤</button>
-              </form>
-            </>
-          )}
-        </section>
-      </div>
-    </div>
+        {page === 'contacts' && (
+          <>
+            <div className="section-label">ПОЛЬЗОВАТЕЛИ</div>
+            <div className="sidebar-list">
+              {filteredUsers.length === 0 && (
+                <div className="empty-state">
+                  <Users size={27} />
+                  <b>Никого не найдено</b>
+                  <span>Попробуй изменить запрос</span>
+                </div>
+              )}
+              {filteredUsers.map(profile => (
+                <button
+                  className="chat-item"
+                  key={profile.uid}
+                  onClick={() => openChat(profile)}
+                >
+                  <Avatar name={profile.displayName || profile.username} />
+                  <span className="chat-item-info">
+                    <span className="chat-item-top">
+                      <b>{profile.displayName || profile.username}</b>
+                    </span>
+                    <span className="chat-preview">@{profile.username}</span>
+                  </span>
+                  <span className="contact-message"><MessageCircle size={17} /></span>
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+
+        {page === 'profile' && (
+          <div className="profile-card">
+            <Avatar name={username} big />
+            <h3>@{username}</h3>
+            <p>{user.email}</p>
+            <div className="profile-info">
+              <span>Аккаунт</span>
+              <b>Активен</b>
+            </div>
+            <button className="logout-button" onClick={() => signOut(auth)}>
+              <LogOut size={17} /> Выйти из аккаунта
+            </button>
+          </div>
+        )}
+
+        <nav className="bottom-nav">
+          <button className={page === 'chats' ? 'nav-active' : ''} onClick={() => { setPage('chats'); setActiveChat(null) }}>
+            <MessageCircle size={20} />
+            <span>Чаты</span>
+          </button>
+          <button className={page === 'contacts' ? 'nav-active' : ''} onClick={() => { setPage('contacts'); setActiveChat(null) }}>
+            <Users size={20} />
+            <span>Контакты</span>
+          </button>
+          <button className={page === 'profile' ? 'nav-active' : ''} onClick={() => { setPage('profile'); setActiveChat(null) }}>
+            <UserRound size={20} />
+            <span>Профиль</span>
+          </button>
+        </nav>
+      </aside>
+
+      <section className={`conversation ${activeChat ? 'conversation-open' : ''}`}>
+        {error && <div className="error floating-error">{error}</div>}
+
+        {!activeChat ? (
+          <div className="welcome-screen">
+            <div className="welcome-orb">
+              <MessageCircle size={48} />
+              <span><Sparkles size={19} /></span>
+            </div>
+            <h1>Твоя связь с миром</h1>
+            <p>Выбери чат слева или найди нового собеседника.</p>
+            <button className="primary-button" onClick={() => setPage('contacts')}>
+              <Plus size={18} /> Найти собеседника
+            </button>
+            <div className="welcome-footer">NEXUS MESSENGER · ОБЩАЙСЯ СВОБОДНО</div>
+          </div>
+        ) : (
+          <>
+            <header className="conversation-header">
+              <button className="back-button" onClick={() => setActiveChat(null)}>
+                <ArrowLeft size={21} />
+              </button>
+              <Avatar name={activeProfile?.displayName || activeProfile?.username || 'П'} />
+              <div className="conversation-person">
+                <b>{activeProfile?.displayName || activeProfile?.username || 'Пользователь'}</b>
+                <span>@{activeProfile?.username || 'user'}</span>
+              </div>
+            </header>
+
+            <div className="messages-area">
+              <div className="messages-date">НАЧАЛО ПЕРЕПИСКИ</div>
+              {messages.length === 0 && (
+                <div className="first-message">
+                  <div className="first-message-icon"><Sparkles size={22} /></div>
+                  <b>Это начало вашей истории</b>
+                  <span>Отправь первое сообщение!</span>
+                </div>
+              )}
+
+              {messages.map(msg => (
+                <div
+                  key={msg.id}
+                  className={`message-row ${msg.senderId === user.uid ? 'message-mine' : 'message-theirs'}`}
+                >
+                  <div className="message-bubble">
+                    <div>{msg.text}</div>
+                    <small>{getTime(msg.createdAt)}</small>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <form
+              className="message-composer"
+              onSubmit={e => {
+                e.preventDefault()
+                sendMessage()
+              }}
+            >
+              <input
+                placeholder="Напиши сообщение..."
+                value={message}
+                onChange={e => setMessage(e.target.value)}
+              />
+              <button type="submit" disabled={!message.trim()} aria-label="Отправить">
+                <Send size={19} />
+              </button>
+            </form>
+          </>
+        )}
+      </section>
+    </main>
   )
 }
