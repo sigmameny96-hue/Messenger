@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from 'react'
 import {
   createUserWithEmailAndPassword,
@@ -51,8 +52,17 @@ export default function App() {
   const [messages, setMessages] = useState<Message[]>([])
   const [activeChat, setActiveChat] = useState<Chat | null>(null)
   const [message, setMessage] = useState('')
+  const [search, setSearch] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+
+  const filteredUsers = users.filter(profile => {
+    const value = search.trim().toLowerCase().replace(/^@/, '')
+    return (
+      profile.username?.toLowerCase().includes(value) ||
+      profile.displayName?.toLowerCase().includes(value)
+    )
+  })
 
   useEffect(() => {
     return onAuthStateChanged(auth, async currentUser => {
@@ -93,13 +103,17 @@ export default function App() {
   useEffect(() => {
     if (!user) return
 
-    return onSnapshot(collection(db, 'users'), snapshot => {
-      setUsers(
-        snapshot.docs
-          .map(d => d.data() as Profile)
-          .filter(profile => profile.uid !== user.uid)
-      )
-    }, e => setError(e.message))
+    return onSnapshot(
+      collection(db, 'users'),
+      snapshot => {
+        setUsers(
+          snapshot.docs
+            .map(d => d.data() as Profile)
+            .filter(profile => profile.uid !== user.uid)
+        )
+      },
+      e => setError(e.message)
+    )
   }, [user])
 
   useEffect(() => {
@@ -116,9 +130,10 @@ export default function App() {
         ...d.data(),
       })) as Chat[]
 
-      list.sort((a, b) =>
-        (b.lastMessageAt?.seconds || 0) -
-        (a.lastMessageAt?.seconds || 0)
+      list.sort(
+        (a, b) =>
+          (b.lastMessageAt?.seconds || 0) -
+          (a.lastMessageAt?.seconds || 0)
       )
 
       setChats(list)
@@ -128,7 +143,7 @@ export default function App() {
         if (updated) setActiveChat(updated)
       }
     }, e => setError(e.message))
-  }, [user])
+  }, [user, activeChat?.id])
 
   useEffect(() => {
     if (!user || !activeChat) {
@@ -184,7 +199,6 @@ export default function App() {
 
     try {
       setError('')
-
       const participants = [user.uid, profile.uid].sort()
       const chatId = participants.join('_')
       const chatRef = doc(db, 'chats', chatId)
@@ -265,7 +279,11 @@ export default function App() {
             Войти
           </button>
 
-          <button className="secondary" onClick={register} disabled={loading}>
+          <button
+            className="secondary"
+            onClick={register}
+            disabled={loading}
+          >
             Зарегистрироваться
           </button>
         </div>
@@ -312,21 +330,31 @@ export default function App() {
             )
           })}
 
-          <h3>Пользователи</h3>
+          <h3>Поиск пользователей</h3>
 
-          {users.length === 0 && (
+          <input
+            type="search"
+            placeholder="🔎 Имя или @username"
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+          />
+
+          {filteredUsers.length === 0 && (
             <p className="empty">
-              Пока никого нет. Зарегистрируй второй аккаунт, чтобы проверить чат.
+              {search.trim()
+                ? 'Пользователи не найдены'
+                : 'Пока никого нет. Зарегистрируй второй аккаунт.'}
             </p>
           )}
 
-          {users.map(profile => (
+          {filteredUsers.map(profile => (
             <button
               className="chat-item"
               key={profile.uid}
               onClick={() => openChat(profile)}
             >
               <b>@{profile.username}</b>
+              <small>{profile.displayName}</small>
               <small>Начать переписку</small>
             </button>
           ))}
@@ -336,7 +364,7 @@ export default function App() {
           {!activeChat ? (
             <div className="welcome">
               <h2>Добро пожаловать!</h2>
-              <p>Выбери пользователя, чтобы начать общение.</p>
+              <p>Найди пользователя и начни общение.</p>
             </div>
           ) : (
             <>
@@ -344,8 +372,9 @@ export default function App() {
                 <button onClick={() => setActiveChat(null)}>←</button>
                 <b>
                   @{users.find(
-                    u => activeChat.participants.includes(u.uid)
-                      && u.uid !== user.uid
+                    u =>
+                      activeChat.participants.includes(u.uid) &&
+                      u.uid !== user.uid
                   )?.username || 'Чат'}
                 </b>
               </div>
