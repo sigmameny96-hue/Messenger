@@ -30,6 +30,9 @@ import {
   Send,
   Sparkles,
   Plus,
+  Settings,
+  Check,
+  X,
 } from 'lucide-react'
 import { auth, db } from './firebase'
 import './App.css'
@@ -38,6 +41,7 @@ type Profile = {
   uid: string
   username: string
   displayName: string
+  photoURL?: string
 }
 
 type Chat = {
@@ -64,12 +68,24 @@ function getTime(value: any) {
   })
 }
 
-function Avatar({ name, big = false }: { name: string; big?: boolean }) {
-  const initials = (name || '?').slice(0, 1).toUpperCase()
+function Avatar({
+  name,
+  photoURL,
+  big = false,
+}: {
+  name: string
+  photoURL?: string
+  big?: boolean
+}) {
   return (
     <div className={`avatar ${big ? 'avatar-big' : ''}`}>
-      {initials}
-      <span className="avatar-glow" />
+      {photoURL ? (
+        <img src={photoURL} alt="" onError={e => {
+          e.currentTarget.style.display = 'none'
+        }} />
+      ) : (
+        (name || '?').slice(0, 1).toUpperCase()
+      )}
     </div>
   )
 }
@@ -78,8 +94,8 @@ export default function App() {
   const [user, setUser] = useState<User | null>(null)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [username, setUsername] = useState('')
   const [users, setUsers] = useState<Profile[]>([])
+  const [ownProfile, setOwnProfile] = useState<Profile | null>(null)
   const [chats, setChats] = useState<Chat[]>([])
   const [messages, setMessages] = useState<Message[]>([])
   const [activeChat, setActiveChat] = useState<Chat | null>(null)
@@ -87,6 +103,11 @@ export default function App() {
   const [search, setSearch] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [savingProfile, setSavingProfile] = useState(false)
+  const [editingProfile, setEditingProfile] = useState(false)
+  const [editName, setEditName] = useState('')
+  const [editUsername, setEditUsername] = useState('')
+  const [editPhoto, setEditPhoto] = useState('')
   const [page, setPage] = useState<'chats' | 'contacts' | 'profile'>('chats')
 
   const filteredUsers = users.filter(profile => {
@@ -109,10 +130,8 @@ export default function App() {
   })
 
   const activeProfile = activeChat
-    ? users.find(
-        u =>
-          activeChat.participants.includes(u.uid) &&
-          u.uid !== user?.uid
+    ? users.find(u =>
+        activeChat.participants.includes(u.uid) && u.uid !== user?.uid
       )
     : null
 
@@ -120,22 +139,20 @@ export default function App() {
     return onAuthStateChanged(auth, async currentUser => {
       setUser(currentUser)
       setActiveChat(null)
+      setError('')
 
       if (currentUser) {
         const defaultName = `user_${currentUser.uid.slice(0, 8)}`
-        setUsername(defaultName)
-
         try {
           const ref = doc(db, 'users', currentUser.uid)
           const snapshot = await getDoc(ref)
 
-          if (snapshot.exists()) {
-            setUsername(snapshot.data().username || defaultName)
-          } else {
+          if (!snapshot.exists()) {
             await setDoc(ref, {
               uid: currentUser.uid,
               username: defaultName,
               displayName: defaultName,
+              photoURL: '',
               createdAt: serverTimestamp(),
               updatedAt: serverTimestamp(),
             })
@@ -144,61 +161,60 @@ export default function App() {
           setError(e.message)
         }
       } else {
-        setUsername('')
+        setOwnProfile(null)
         setUsers([])
         setChats([])
         setMessages([])
+        setPage('chats')
       }
     })
   }, [])
 
   useEffect(() => {
     if (!user) return
-
-    return onSnapshot(
-      collection(db, 'users'),
-      snapshot => {
-        setUsers(
-          snapshot.docs
-            .map(d => d.data() as Profile)
-            .filter(profile => profile.uid !== user.uid)
-        )
-      },
-      e => setError(e.message)
-    )
+    return onSnapshot(doc(db, 'users', user.uid), snapshot => {
+      if (snapshot.exists()) {
+        setOwnProfile(snapshot.data() as Profile)
+      }
+    }, e => setError(e.message))
   }, [user])
 
   useEffect(() => {
     if (!user) return
+    return onSnapshot(collection(db, 'users'), snapshot => {
+      setUsers(
+        snapshot.docs
+          .map(d => d.data() as Profile)
+          .filter(profile => profile.uid !== user.uid)
+      )
+    }, e => setError(e.message))
+  }, [user])
 
+  useEffect(() => {
+    if (!user) return
     const q = query(
       collection(db, 'chats'),
       where('participants', 'array-contains', user.uid)
     )
 
-    return onSnapshot(
-      q,
-      snapshot => {
-        const list = snapshot.docs.map(d => ({
-          id: d.id,
-          ...d.data(),
-        })) as Chat[]
+    return onSnapshot(q, snapshot => {
+      const list = snapshot.docs.map(d => ({
+        id: d.id,
+        ...d.data(),
+      })) as Chat[]
 
-        list.sort(
-          (a, b) =>
-            (b.lastMessageAt?.seconds || 0) -
-            (a.lastMessageAt?.seconds || 0)
-        )
+      list.sort(
+        (a, b) =>
+          (b.lastMessageAt?.seconds || 0) -
+          (a.lastMessageAt?.seconds || 0)
+      )
 
-        setChats(list)
-
-        if (activeChat) {
-          const updated = list.find(c => c.id === activeChat.id)
-          if (updated) setActiveChat(updated)
-        }
-      },
-      e => setError(e.message)
-    )
+      setChats(list)
+      if (activeChat) {
+        const updated = list.find(c => c.id === activeChat.id)
+        if (updated) setActiveChat(updated)
+      }
+    }, e => setError(e.message))
   }, [user, activeChat?.id])
 
   useEffect(() => {
@@ -212,26 +228,29 @@ export default function App() {
       orderBy('createdAt', 'asc')
     )
 
-    return onSnapshot(
-      q,
-      snapshot => {
-        setMessages(
-          snapshot.docs.map(d => ({
-            id: d.id,
-            ...d.data(),
-          })) as Message[]
-        )
-      },
-      e => setError(e.message)
-    )
+    return onSnapshot(q, snapshot => {
+      setMessages(
+        snapshot.docs.map(d => ({
+          id: d.id,
+          ...d.data(),
+        })) as Message[]
+      )
+    }, e => setError(e.message))
   }, [user, activeChat?.id])
+
+  useEffect(() => {
+    if (ownProfile) {
+      setEditName(ownProfile.displayName || '')
+      setEditUsername(ownProfile.username || '')
+      setEditPhoto(ownProfile.photoURL || '')
+    }
+  }, [ownProfile])
 
   async function register() {
     if (!email || !password) {
       setError('Заполни все поля')
       return
     }
-
     try {
       setLoading(true)
       setError('')
@@ -248,7 +267,6 @@ export default function App() {
       setError('Заполни все поля')
       return
     }
-
     try {
       setLoading(true)
       setError('')
@@ -260,9 +278,43 @@ export default function App() {
     }
   }
 
-  async function openChat(profile: Profile) {
+  async function saveProfile() {
     if (!user) return
 
+    const cleanName = editName.trim()
+    const cleanUsername = editUsername.trim().replace(/^@/, '').toLowerCase()
+
+    if (!cleanName || !cleanUsername) {
+      setError('Заполни имя и username')
+      return
+    }
+
+    if (!/^[a-z0-9_]{3,20}$/.test(cleanUsername)) {
+      setError('Username: 3–20 символов, только a-z, цифры и _')
+      return
+    }
+
+    try {
+      setSavingProfile(true)
+      setError('')
+      await setDoc(doc(db, 'users', user.uid), {
+        uid: user.uid,
+        displayName: cleanName,
+        username: cleanUsername,
+        photoURL: editPhoto.trim(),
+        updatedAt: serverTimestamp(),
+      }, { merge: true })
+
+      setEditingProfile(false)
+    } catch (e: any) {
+      setError(e.message)
+    } finally {
+      setSavingProfile(false)
+    }
+  }
+
+  async function openChat(profile: Profile) {
+    if (!user) return
     try {
       setError('')
       const participants = [user.uid, profile.uid].sort()
@@ -280,10 +332,7 @@ export default function App() {
         })
       }
 
-      setActiveChat({
-        id: chatId,
-        participants,
-      })
+      setActiveChat({ id: chatId, participants })
       setPage('chats')
     } catch (e: any) {
       setError(e.message)
@@ -297,8 +346,6 @@ export default function App() {
     setMessage('')
 
     try {
-      const chatRef = doc(db, 'chats', activeChat.id)
-
       await addDoc(
         collection(db, 'chats', activeChat.id, 'messages'),
         {
@@ -308,7 +355,7 @@ export default function App() {
         }
       )
 
-      await updateDoc(chatRef, {
+      await updateDoc(doc(db, 'chats', activeChat.id), {
         lastMessage: text,
         lastMessageAt: serverTimestamp(),
         lastSenderId: user.uid,
@@ -324,11 +371,8 @@ export default function App() {
       <main className="auth-page">
         <div className="auth-decoration decoration-one" />
         <div className="auth-decoration decoration-two" />
-
         <div className="auth-card">
-          <div className="brand-icon">
-            <MessageCircle size={30} />
-          </div>
+          <div className="brand-icon"><MessageCircle size={30} /></div>
           <div className="auth-brand">NEXUS</div>
           <h1>Твоё общение начинается здесь</h1>
           <p className="auth-subtitle">
@@ -364,28 +408,36 @@ export default function App() {
     )
   }
 
+  const myName = ownProfile?.displayName || ownProfile?.username || 'Пользователь'
+
   return (
     <main className={`app-shell ${activeChat ? 'has-active-chat' : ''}`}>
-      <aside className="sidebar">
+      <aside className={`sidebar ${activeChat ? 'sidebar-hidden' : ''}`}>
         <div className="brand-row">
           <div className="brand-icon small-brand">
             <MessageCircle size={22} />
           </div>
           <div>
             <div className="brand-name">NEXUS</div>
-            <div className="brand-caption">MESSENGER</div>
+            <div className="brand-caption">MESSENGER 2.0</div>
           </div>
           <span className="brand-sparkle"><Sparkles size={17} /></span>
         </div>
 
         <div className="sidebar-heading">
           <div>
-            <h2>{page === 'contacts' ? 'Контакты' : page === 'profile' ? 'Профиль' : 'Сообщения'}</h2>
+            <h2>
+              {page === 'contacts' ? 'Контакты' :
+                page === 'profile' ? 'Профиль' : 'Сообщения'}
+            </h2>
             <p>Всегда на связи</p>
           </div>
           <button
             className="icon-button add-button"
-            onClick={() => setPage('contacts')}
+            onClick={() => {
+              setPage('contacts')
+              setActiveChat(null)
+            }}
             title="Найти пользователя"
           >
             <Plus size={21} />
@@ -401,7 +453,9 @@ export default function App() {
             onChange={e => setSearch(e.target.value)}
           />
           {search && (
-            <button onClick={() => setSearch('')}>×</button>
+            <button onClick={() => setSearch('')} aria-label="Очистить поиск">
+              <X size={17} />
+            </button>
           )}
         </div>
 
@@ -429,7 +483,7 @@ export default function App() {
                     key={chat.id}
                     onClick={() => setActiveChat(chat)}
                   >
-                    <Avatar name={name} />
+                    <Avatar name={name} photoURL={profile?.photoURL} />
                     <span className="chat-item-info">
                       <span className="chat-item-top">
                         <b>{name}</b>
@@ -457,20 +511,26 @@ export default function App() {
                   <span>Попробуй изменить запрос</span>
                 </div>
               )}
+
               {filteredUsers.map(profile => (
                 <button
                   className="chat-item"
                   key={profile.uid}
                   onClick={() => openChat(profile)}
                 >
-                  <Avatar name={profile.displayName || profile.username} />
+                  <Avatar
+                    name={profile.displayName || profile.username}
+                    photoURL={profile.photoURL}
+                  />
                   <span className="chat-item-info">
                     <span className="chat-item-top">
                       <b>{profile.displayName || profile.username}</b>
                     </span>
                     <span className="chat-preview">@{profile.username}</span>
                   </span>
-                  <span className="contact-message"><MessageCircle size={17} /></span>
+                  <span className="contact-message">
+                    <MessageCircle size={17} />
+                  </span>
                 </button>
               ))}
             </div>
@@ -479,13 +539,77 @@ export default function App() {
 
         {page === 'profile' && (
           <div className="profile-card">
-            <Avatar name={username} big />
-            <h3>@{username}</h3>
-            <p>{user.email}</p>
-            <div className="profile-info">
-              <span>Аккаунт</span>
-              <b>Активен</b>
+            <div className="profile-avatar-wrap">
+              <Avatar name={myName} photoURL={ownProfile?.photoURL} big />
+              <span className="online-dot" />
             </div>
+
+            <h3>{myName}</h3>
+            <p>@{ownProfile?.username || 'user'}</p>
+            <p className="profile-email">{user.email}</p>
+
+            {!editingProfile ? (
+              <>
+                <div className="profile-info">
+                  <span>Статус аккаунта</span>
+                  <b>Активен</b>
+                </div>
+                <button
+                  className="primary-button profile-edit-button"
+                  onClick={() => {
+                    setEditName(ownProfile?.displayName || '')
+                    setEditUsername(ownProfile?.username || '')
+                    setEditPhoto(ownProfile?.photoURL || '')
+                    setEditingProfile(true)
+                  }}
+                >
+                  <Settings size={17} /> Изменить профиль
+                </button>
+              </>
+            ) : (
+              <div className="profile-editor">
+                <label>Отображаемое имя</label>
+                <input
+                  value={editName}
+                  onChange={e => setEditName(e.target.value)}
+                  maxLength={40}
+                  placeholder="Твоё имя"
+                />
+
+                <label>Username</label>
+                <input
+                  value={editUsername}
+                  onChange={e => setEditUsername(e.target.value)}
+                  maxLength={20}
+                  placeholder="username"
+                />
+
+                <label>Ссылка на аватар</label>
+                <input
+                  value={editPhoto}
+                  onChange={e => setEditPhoto(e.target.value)}
+                  placeholder="https://example.com/photo.jpg"
+                />
+
+                <div className="profile-editor-actions">
+                  <button
+                    className="primary-button"
+                    onClick={saveProfile}
+                    disabled={savingProfile}
+                  >
+                    <Check size={17} />
+                    {savingProfile ? 'Сохранение...' : 'Сохранить'}
+                  </button>
+                  <button
+                    className="cancel-button"
+                    onClick={() => setEditingProfile(false)}
+                  >
+                    Отмена
+                  </button>
+                </div>
+              </div>
+            )}
+
             <button className="logout-button" onClick={() => signOut(auth)}>
               <LogOut size={17} /> Выйти из аккаунта
             </button>
@@ -493,15 +617,33 @@ export default function App() {
         )}
 
         <nav className="bottom-nav">
-          <button className={page === 'chats' ? 'nav-active' : ''} onClick={() => { setPage('chats'); setActiveChat(null) }}>
+          <button
+            className={page === 'chats' ? 'nav-active' : ''}
+            onClick={() => {
+              setPage('chats')
+              setActiveChat(null)
+            }}
+          >
             <MessageCircle size={20} />
             <span>Чаты</span>
           </button>
-          <button className={page === 'contacts' ? 'nav-active' : ''} onClick={() => { setPage('contacts'); setActiveChat(null) }}>
+          <button
+            className={page === 'contacts' ? 'nav-active' : ''}
+            onClick={() => {
+              setPage('contacts')
+              setActiveChat(null)
+            }}
+          >
             <Users size={20} />
             <span>Контакты</span>
           </button>
-          <button className={page === 'profile' ? 'nav-active' : ''} onClick={() => { setPage('profile'); setActiveChat(null) }}>
+          <button
+            className={page === 'profile' ? 'nav-active' : ''}
+            onClick={() => {
+              setPage('profile')
+              setActiveChat(null)
+            }}
+          >
             <UserRound size={20} />
             <span>Профиль</span>
           </button>
@@ -518,19 +660,31 @@ export default function App() {
               <span><Sparkles size={19} /></span>
             </div>
             <h1>Твоя связь с миром</h1>
-            <p>Выбери чат слева или найди нового собеседника.</p>
-            <button className="primary-button" onClick={() => setPage('contacts')}>
+            <p>Выбери чат или найди нового собеседника.</p>
+            <button
+              className="primary-button"
+              onClick={() => setPage('contacts')}
+            >
               <Plus size={18} /> Найти собеседника
             </button>
-            <div className="welcome-footer">NEXUS MESSENGER · ОБЩАЙСЯ СВОБОДНО</div>
+            <div className="welcome-footer">
+              NEXUS MESSENGER · ОБЩАЙСЯ СВОБОДНО
+            </div>
           </div>
         ) : (
           <>
             <header className="conversation-header">
-              <button className="back-button" onClick={() => setActiveChat(null)}>
+              <button
+                className="back-button"
+                onClick={() => setActiveChat(null)}
+                aria-label="Назад к чатам"
+              >
                 <ArrowLeft size={21} />
               </button>
-              <Avatar name={activeProfile?.displayName || activeProfile?.username || 'П'} />
+              <Avatar
+                name={activeProfile?.displayName || activeProfile?.username || 'П'}
+                photoURL={activeProfile?.photoURL}
+              />
               <div className="conversation-person">
                 <b>{activeProfile?.displayName || activeProfile?.username || 'Пользователь'}</b>
                 <span>@{activeProfile?.username || 'user'}</span>
@@ -541,7 +695,9 @@ export default function App() {
               <div className="messages-date">НАЧАЛО ПЕРЕПИСКИ</div>
               {messages.length === 0 && (
                 <div className="first-message">
-                  <div className="first-message-icon"><Sparkles size={22} /></div>
+                  <div className="first-message-icon">
+                    <Sparkles size={22} />
+                  </div>
                   <b>Это начало вашей истории</b>
                   <span>Отправь первое сообщение!</span>
                 </div>
@@ -572,7 +728,11 @@ export default function App() {
                 value={message}
                 onChange={e => setMessage(e.target.value)}
               />
-              <button type="submit" disabled={!message.trim()} aria-label="Отправить">
+              <button
+                type="submit"
+                disabled={!message.trim()}
+                aria-label="Отправить"
+              >
                 <Send size={19} />
               </button>
             </form>

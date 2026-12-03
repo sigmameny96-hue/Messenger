@@ -8,14 +8,14 @@
 :root {
   font-family: Inter, Arial, sans-serif;
   color: #f2f4ff;
-  background: #090d18;
+  background: #080d19;
 }
 
 body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
-  background: #090d18;
+  background: #080d19;
 }
 
 button, input {
@@ -26,12 +26,20 @@ button {
   cursor: pointer;
 }
 
+button:disabled {
+  cursor: not-allowed;
+  opacity: .55;
+}
+
 .app-shell {
   display: flex;
   width: 100%;
+  height: 100vh;
   height: 100dvh;
   overflow: hidden;
-  background: radial-gradient(ellipse at 80% 10%, #26366b35, transparent 45%), #090d18;
+  background:
+    radial-gradient(ellipse at 80% 10%, #26366b35, transparent 45%),
+    #080d19;
 }
 
 .sidebar {
@@ -40,7 +48,7 @@ button {
   display: flex;
   flex-direction: column;
   padding: 22px 17px 0;
-  background: #101625;
+  background: #101727;
   border-right: 1px solid #ffffff0d;
   z-index: 2;
 }
@@ -82,7 +90,7 @@ button {
   margin-top: 3px;
 }
 
-.sparkle {
+.brand-sparkle {
   margin-left: auto;
   color: #8b91ff;
 }
@@ -150,10 +158,12 @@ button {
 }
 
 .search-box button {
+  display: grid;
+  place-items: center;
+  padding: 3px;
   border: 0;
   color: #9aa6c0;
   background: transparent;
-  font-size: 22px;
 }
 
 .section-label {
@@ -197,17 +207,25 @@ button {
 }
 
 .avatar {
+  position: relative;
   width: 46px;
   height: 46px;
   flex-shrink: 0;
   display: grid;
   place-items: center;
+  overflow: hidden;
   color: white;
   border-radius: 16px;
   font-size: 19px;
   font-weight: 700;
   background: linear-gradient(140deg, #438dff, #7654ef);
   box-shadow: 0 5px 18px #427bff30;
+}
+
+.avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .avatar-big {
@@ -254,7 +272,7 @@ button {
   white-space: nowrap;
 }
 
-.contact-icon {
+.contact-message {
   color: #7799ff;
 }
 
@@ -319,9 +337,12 @@ button {
   position: relative;
   flex: 1;
   min-width: 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  background: radial-gradient(ellipse at 55% 35%, #26366a24, transparent 50%), #0b1020;
+  background:
+    radial-gradient(ellipse at 55% 35%, #26366a24, transparent 50%),
+    #0b1020;
 }
 
 .welcome-screen {
@@ -395,10 +416,6 @@ button {
   filter: brightness(1.12);
 }
 
-.primary-button:disabled {
-  opacity: .6;
-}
-
 .welcome-footer {
   position: absolute;
   bottom: 25px;
@@ -408,7 +425,7 @@ button {
 }
 
 .conversation-header {
-  height: 83px;
+  min-height: 83px;
   display: flex;
   align-items: center;
   gap: 13px;
@@ -418,13 +435,17 @@ button {
 }
 
 .conversation-person {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 5px;
 }
 
 .conversation-person b {
+  overflow: hidden;
   font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .conversation-person span {
@@ -554,6 +575,7 @@ button {
 .message-composer button {
   width: 48px;
   height: 48px;
+  flex-shrink: 0;
   display: grid;
   place-items: center;
   color: white;
@@ -562,21 +584,36 @@ button {
   background: linear-gradient(135deg, #438cff, #7557f4);
 }
 
-.message-composer button:disabled {
-  opacity: .45;
-}
-
 .profile-card {
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 12px;
-  padding: 30px 10px;
+  padding: 25px 10px;
+  overflow-y: auto;
   text-align: center;
+}
+
+.profile-avatar-wrap {
+  position: relative;
+}
+
+.online-dot {
+  position: absolute;
+  right: 2px;
+  bottom: 3px;
+  width: 16px;
+  height: 16px;
+  border: 3px solid #101727;
+  border-radius: 50%;
+  background: #4bd49a;
 }
 
 .profile-card h3 {
   margin: 5px 0 0;
+  font-size: 18px;
 }
 
 .profile-card p {
@@ -584,6 +621,11 @@ button {
   color: #8591ad;
   font-size: 12px;
   overflow-wrap: anywhere;
+}
+
+.profile-card .profile-email {
+  color: #64728f;
+  font-size: 11px;
 }
 
 .profile-info {
@@ -605,6 +647,62 @@ button {
   color: #8dcead;
 }
 
+.profile-edit-button {
+  width: 100%;
+  margin-top: 5px;
+}
+
+.profile-editor {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin-top: 10px;
+  text-align: left;
+}
+
+.profile-editor label,
+.auth-card label {
+  color: #aab7d4;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.profile-editor input {
+  width: 100%;
+  height: 43px;
+  padding: 0 12px;
+  color: white;
+  border: 1px solid #ffffff12;
+  border-radius: 11px;
+  outline: 0;
+  background: #1a263b;
+  font-size: 12px;
+}
+
+.profile-editor input:focus {
+  border-color: #598bff88;
+}
+
+.profile-editor-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 7px;
+}
+
+.profile-editor-actions .primary-button {
+  width: 100%;
+}
+
+.cancel-button {
+  min-height: 42px;
+  color: #a9bfff;
+  border: 1px solid #668cff33;
+  border-radius: 12px;
+  background: #668cff12;
+}
+
 .logout-button {
   width: 100%;
   display: flex;
@@ -620,15 +718,42 @@ button {
 }
 
 .auth-page {
+  min-height: 100vh;
   min-height: 100dvh;
   display: grid;
   place-items: center;
   padding: 20px;
   overflow: auto;
-  background: radial-gradient(ellipse at 50% 0%, #273e8544, transparent 55%), #090d18;
+  position: relative;
+  background:
+    radial-gradient(ellipse at 50% 0%, #273e8544, transparent 55%),
+    #090d18;
+}
+
+.auth-decoration {
+  position: fixed;
+  width: 220px;
+  height: 220px;
+  border-radius: 50%;
+  filter: blur(80px);
+  pointer-events: none;
+}
+
+.decoration-one {
+  top: 10%;
+  left: 5%;
+  background: #315fce44;
+}
+
+.decoration-two {
+  right: 5%;
+  bottom: 10%;
+  background: #7654ef33;
 }
 
 .auth-card {
+  position: relative;
+  z-index: 1;
   width: min(100%, 390px);
   display: flex;
   flex-direction: column;
@@ -645,8 +770,10 @@ button {
   align-self: center;
 }
 
-.auth-card .brand-name {
+.auth-brand {
   color: #8daaff;
+  font-weight: 800;
+  letter-spacing: 3px;
 }
 
 .auth-card h1 {
@@ -658,6 +785,10 @@ button {
   margin: 0 0 13px;
   color: #8794b0;
   font-size: 12px;
+}
+
+.auth-card label {
+  text-align: left;
 }
 
 .auth-card input {
@@ -675,7 +806,12 @@ button {
   border-color: #598bff88;
 }
 
-.secondary-button {
+.auth-submit {
+  width: 100%;
+  margin-top: 5px;
+}
+
+.auth-register {
   min-height: 45px;
   color: #a9bfff;
   border: 1px solid #668cff44;
@@ -703,10 +839,15 @@ button {
 }
 
 @keyframes float {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-9px); }
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-9px);
+  }
 }
 
+/* Телефоны в вертикальном положении */
 @media (max-width: 700px) {
   .sidebar {
     width: 100%;
@@ -721,6 +862,7 @@ button {
 
   .conversation {
     display: none;
+    width: 100%;
   }
 
   .conversation-open {
@@ -734,7 +876,7 @@ button {
   }
 
   .conversation-header {
-    height: 70px;
+    min-height: 70px;
     padding: 0 13px;
   }
 
@@ -748,5 +890,73 @@ button {
 
   .welcome-footer {
     font-size: 8px;
+  }
+}
+
+/* Телефоны в горизонтальном положении */
+@media (max-height: 500px) and (orientation: landscape) {
+  .sidebar {
+    width: 300px;
+    min-width: 250px;
+    padding: 10px 12px 0;
+  }
+
+  .sidebar-hidden {
+    display: none;
+  }
+
+  .conversation {
+    display: none;
+    width: 100%;
+  }
+
+  .conversation-open {
+    display: flex;
+    width: 100%;
+  }
+
+  .brand-row {
+    padding-bottom: 10px;
+  }
+
+  .sidebar-heading {
+    padding-bottom: 10px;
+  }
+
+  .search-box {
+    margin-bottom: 12px;
+  }
+
+  .conversation-header {
+    min-height: 58px;
+    padding: 0 14px;
+  }
+
+  .messages-area {
+    padding: 10px 18px;
+    gap: 8px;
+  }
+
+  .message-composer {
+    padding: 8px 12px;
+  }
+
+  .message-composer input,
+  .message-composer button {
+    height: 42px;
+  }
+
+  .profile-card {
+    padding: 10px;
+    gap: 7px;
+  }
+
+  .avatar-big {
+    width: 60px;
+    height: 60px;
+  }
+
+  .profile-info {
+    margin-top: 5px;
   }
 }
