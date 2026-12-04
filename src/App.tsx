@@ -163,10 +163,33 @@ export default function App() {
   const [editPhoto, setEditPhoto] = useState('')
   const [editPhotoPath, setEditPhotoPath] = useState('')
   const [avatarUploading, setAvatarUploading] = useState(false)
-  const [page, setPage] = useState<'chats' | 'contacts' | 'profile'>('chats')
+  const OWNER_UID = 'YFNbpkAXQ8O6ffPY2YAmkguJpY73'
+  const isOwner = user?.uid === OWNER_UID
+  const [announcement, setAnnouncement] = useState('')
+  const [announcementBusy, setAnnouncementBusy] = useState(false)
+  const [page, setPage] = useState<'chats' | 'contacts' | 'profile' | 'owner'>('chats')
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
     return localStorage.getItem('nexus-theme') === 'light' ? 'light' : 'dark'
   })
+
+  async function publishAnnouncement() {
+    if (!isOwner || !announcement.trim()) return
+    try {
+      setAnnouncementBusy(true)
+      await addDoc(collection(db, 'announcements'), {
+        text: announcement.trim(),
+        author: 'NEXUS',
+        createdAt: serverTimestamp(),
+        status: 'published'
+      })
+      setAnnouncement('')
+      setError('')
+    } catch (e: any) {
+      setError(e.message || 'Не удалось опубликовать объявление')
+    } finally {
+      setAnnouncementBusy(false)
+    }
+  }
 
   function toggleTheme() {
     const next = theme === 'dark' ? 'light' : 'dark'
@@ -717,8 +740,7 @@ export default function App() {
         <div className="sidebar-heading">
           <div>
             <h2>
-              {page === 'contacts' ? 'Контакты' :
-                page === 'profile' ? 'Профиль' : 'Сообщения'}
+              {page === 'contacts' ? 'Контакты' : page === 'profile' ? 'Профиль' : page === 'owner' ? 'OWNER' : 'Сообщения'}
             </h2>
             <p>Всегда на связи</p>
           </div>
@@ -748,6 +770,40 @@ export default function App() {
             </button>
           )}
         </div>
+
+        {page === 'owner' && isOwner && (
+          <div className="sidebar-list">
+            <div className="section-label">ПАНЕЛЬ ВЛАДЕЛЬЦА</div>
+            <div className="profile-card owner-card">
+              <span className="owner-badge">★ NEXUS OWNER</span>
+              <h3>NEXUS</h3>
+              <p>@NEXUS</p>
+              <div className="profile-info">
+                <span>Доступные пользователи</span>
+                <b>{users.length}</b>
+              </div>
+              <div className="profile-info">
+                <span>Твои чаты</span>
+                <b>{chats.length}</b>
+              </div>
+              <label>Новое объявление</label>
+              <textarea
+                value={announcement}
+                onChange={e => setAnnouncement(e.target.value)}
+                placeholder="Напиши объявление для пользователей..."
+                maxLength={500}
+              />
+              <button
+                className="primary-button"
+                onClick={publishAnnouncement}
+                disabled={announcementBusy || !announcement.trim()}
+              >
+                {announcementBusy ? 'Публикация...' : 'Опубликовать'}
+              </button>
+              {error && <div className="error">{error}</div>}
+            </div>
+          </div>
+        )}
 
         {page === 'chats' && (
           <>
@@ -962,7 +1018,19 @@ export default function App() {
             <UserRound size={20} />
             <span>Профиль</span>
           </button>
-          <button onClick={toggleTheme} title="Переключить тему">
+          {isOwner && (
+          <button
+            className={page === 'owner' ? 'nav-active' : ''}
+            onClick={() => {
+              setPage('owner')
+              setActiveChat(null)
+            }}
+          >
+            <Sparkles size={20} />
+            <span>OWNER</span>
+          </button>
+        )}
+        <button onClick={toggleTheme} title="Переключить тему">
             {theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}
             <span>{theme === 'dark' ? 'Светлая' : 'Тёмная'}</span>
           </button>
