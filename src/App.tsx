@@ -58,6 +58,8 @@ type Profile = {
   displayName: string
   photoURL?: string
   photoPath?: string
+  isBlocked?: boolean
+  blockedReason?: string
 }
 
 type Presence = {
@@ -167,10 +169,27 @@ export default function App() {
   const isOwner = user?.uid === OWNER_UID
   const [announcement, setAnnouncement] = useState('')
   const [announcementBusy, setAnnouncementBusy] = useState(false)
+  const [ownerSearch, setOwnerSearch] = useState('')
   const [page, setPage] = useState<'chats' | 'contacts' | 'profile' | 'owner'>('chats')
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
     return localStorage.getItem('nexus-theme') === 'light' ? 'light' : 'dark'
   })
+
+  async function toggleUserBlock(profile: Profile) {
+    if (!isOwner || profile.uid === OWNER_UID) return
+
+    try {
+      const blocked = !profile.isBlocked
+      await updateDoc(doc(db, 'users', profile.uid), {
+        isBlocked: blocked,
+        blockedReason: blocked ? 'Заблокирован владельцем NEXUS' : '',
+        blockedAt: blocked ? serverTimestamp() : null,
+      })
+      setError('')
+    } catch (e: any) {
+      setError(e.message || 'Не удалось изменить блокировку')
+    }
+  }
 
   async function publishAnnouncement() {
     if (!isOwner || !announcement.trim()) return
@@ -262,30 +281,31 @@ export default function App() {
   }, [user])
 
   useEffect(() => {
-    return onAuthStateChanged(auth, async currentUser => {
+    return onAuthStateChanged(auth, currentUser => {
       setUser(currentUser)
       setActiveChat(null)
       setError('')
 
       if (currentUser) {
         const defaultName = `user_${currentUser.uid.slice(0, 8)}`
-        try {
-          const ref = doc(db, 'users', currentUser.uid)
-          const snapshot = await getDoc(ref)
-
-          if (!snapshot.exists()) {
-            await setDoc(ref, {
-              uid: currentUser.uid,
-              username: defaultName,
-              displayName: defaultName,
-              photoURL: '',
-              createdAt: serverTimestamp(),
-              updatedAt: serverTimestamp(),
-            })
+        void (async () => {
+          try {
+            const profileRef = doc(db, 'users', currentUser.uid)
+            const snapshot = await getDoc(profileRef)
+            if (!snapshot.exists()) {
+              await setDoc(profileRef, {
+                uid: currentUser.uid,
+                username: defaultName,
+                displayName: defaultName,
+                photoURL: '',
+                createdAt: serverTimestamp(),
+                updatedAt: serverTimestamp(),
+              })
+            }
+          } catch (e: any) {
+            setError(e.message || 'Ошибка загрузки профиля')
           }
-        } catch (e: any) {
-          setError(e.message)
-        }
+        })()
       } else {
         setOwnProfile(null)
         setUsers([])
@@ -313,20 +333,34 @@ export default function App() {
 
   useEffect(() => {
     if (!user) return
-    return onSnapshot(collection(db, 'users'), snapshot => {
+
+    let cancelled = false
+    const unsubscribe = onSnapshot(collection(db, 'users'), snapshot => {
       const profiles = snapshot.docs
         .map(d => d.data() as Profile)
         .filter(profile => profile.uid !== user.uid)
 
-      Promise.all(profiles.map(async profile => {
-        if (!profile.photoPath) return profile
+      // Сначала сразу показываем список, не ожидая аватарки
+      setUsers(profiles)
+
+      profiles.forEach(async profile => {
+        if (!profile.photoPath) return
         try {
-          return { ...profile, photoURL: await getAvatarUrl(profile.photoPath) }
+          const url = await getAvatarUrl(profile.photoPath)
+          if (cancelled) return
+          setUsers(current => current.map(item =>
+            item.uid === profile.uid ? { ...item, photoURL: url } : item
+          ))
         } catch {
-          return profile
+          // Оставляем стандартный аватар
         }
-      })).then(setUsers)
+      })
     }, e => setError(e.message))
+
+    return () => {
+      cancelled = true
+      unsubscribe()
+    }
   }, [user])
 
   useEffect(() => {
@@ -349,12 +383,12 @@ export default function App() {
       )
 
       setChats(list)
-      if (activeChat) {
-        const updated = list.find(c => c.id === activeChat.id)
-        if (updated) setActiveChat(updated)
-      }
+      setActiveChat(current => {
+        if (!current) return null
+        return list.find(c => c.id === current.id) || current
+      })
     }, e => setError(e.message))
-  }, [user, activeChat?.id])
+  }, [user])
 
   async function addCustomSticker(file: File) {
     if (!user) return
@@ -800,6 +834,34 @@ export default function App() {
               >
                 {announcementBusy ? 'Публикация...' : 'Опубликовать'}
               </button>
+              <label>Пользователи</label>
+              <input
+                value={ownerSearch}
+                onChange={e => setOwnerSearch(e.target.value)}
+                placeholder="Поиск по имени или username..."
+              />
+              <div className="owner-user-list">
+                {users.filter(profile => {
+                  const value = ownerSearch.trim().toLowerCase().replace(/^@/, '')
+                  return !value ||
+                    (profile.displayName || '').toLowerCase().includes(value) ||
+                    (profile.username || '').toLowerCase().includes(value)
+                }).map(profile => (
+                  <div className="owner-user-row" key={profile.uid}>
+                    <div>
+                      <b>{profile.displayName || 'Пользователь'}</b>
+                      <small>@{profile.username || 'user'}</small>
+                      {profile.isBlocked && <small>Заблокирован</small>}
+                    </div>
+                    <button
+                      className="owner-action-button"
+                      onClick={() => toggleUserBlock(profile)}
+                    >
+                      {profile.isBlocked ? 'Разблокировать' : 'Заблокировать'}
+                    </button>
+                  </div>
+                ))}
+              </div>
               {error && <div className="error">{error}</div>}
             </div>
           </div>

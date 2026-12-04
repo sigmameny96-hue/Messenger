@@ -1531,3 +1531,44 @@ button:disabled {
 .light-theme .contact-profile-label {
   color: #64728a;
 }
+
+.owner-user-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 280px;
+  overflow-y: auto;
+  margin-top: 10px;
+}
+
+.owner-user-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 12px;
+  background: rgba(120, 140, 180, 0.10);
+}
+
+.owner-user-row > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 3px;
+}
+
+.owner-user-row small {
+  opacity: .65;
+  overflow-wrap: anywhere;
+}
+
+.owner-action-button {
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 9px;
+  padding: 8px 10px;
+  background: rgba(220, 70, 70, .15);
+  color: inherit;
+  font-size: 12px;
+}
