@@ -30,11 +30,13 @@ import {
   Send,
   Sparkles,
   Plus,
+  Paperclip,
   Settings,
   Check,
   X,
 } from 'lucide-react'
 import { auth, db } from './firebase'
+import { uploadFile } from './storage'
 import './App.css'
 
 type Profile = {
@@ -55,6 +57,12 @@ type Message = {
   id: string
   senderId: string
   text: string
+  type?: 'text' | 'file'
+  fileURL?: string
+  fileName?: string
+  mimeType?: string
+  storagePath?: string
+  size?: number
   createdAt?: any
 }
 
@@ -100,6 +108,7 @@ export default function App() {
   const [messages, setMessages] = useState<Message[]>([])
   const [activeChat, setActiveChat] = useState<Chat | null>(null)
   const [message, setMessage] = useState('')
+  const [uploadingFile, setUploadingFile] = useState(false)
   const [search, setSearch] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
@@ -363,6 +372,47 @@ export default function App() {
     } catch (e: any) {
       setError(e.message)
       setMessage(text)
+    }
+  }
+
+  async function sendFile(file: File) {
+    if (!user || !activeChat) return
+
+    if (file.size > 15 * 1024 * 1024) {
+      setError('Максимальный размер файла — 15 МБ')
+      return
+    }
+
+    try {
+      setUploadingFile(true)
+      setError('')
+
+      const uploaded = await uploadFile(file)
+
+      await addDoc(
+        collection(db, 'chats', activeChat.id, 'messages'),
+        {
+          senderId: user.uid,
+          text: file.name,
+          type: 'file',
+          fileURL: uploaded.url,
+          fileName: uploaded.name,
+          mimeType: uploaded.type,
+          storagePath: uploaded.path,
+          size: uploaded.size,
+          createdAt: serverTimestamp(),
+        }
+      )
+
+      await updateDoc(doc(db, 'chats', activeChat.id), {
+        lastMessage: 'Файл: ' + file.name,
+        lastMessageAt: serverTimestamp(),
+        lastSenderId: user.uid,
+      })
+    } catch (e: any) {
+      setError(e.message || 'Не удалось загрузить файл')
+    } finally {
+      setUploadingFile(false)
     }
   }
 
@@ -709,7 +759,23 @@ export default function App() {
                   className={`message-row ${msg.senderId === user.uid ? 'message-mine' : 'message-theirs'}`}
                 >
                   <div className="message-bubble">
-                    <div>{msg.text}</div>
+                    {msg.type === 'file' ? (
+                      <a
+                        className="message-file"
+                        href={msg.fileURL}
+                        target="_blank"
+                        rel="noreferrer"
+                        download={msg.fileName}
+                      >
+                        {msg.mimeType?.startsWith('image/') ? (
+                          <img src={msg.fileURL} alt={msg.fileName || 'Фото'} />
+                        ) : (
+                          <span>📎 {msg.fileName || msg.text}</span>
+                        )}
+                      </a>
+                    ) : (
+                      <div>{msg.text}</div>
+                    )}
                     <small>{getTime(msg.createdAt)}</small>
                   </div>
                 </div>
@@ -723,6 +789,25 @@ export default function App() {
                 sendMessage()
               }}
             >
+              <input
+                id="nexus-file-upload"
+                type="file"
+                hidden
+                onChange={e => {
+                  const file = e.target.files?.[0]
+                  if (file) void sendFile(file)
+                  e.currentTarget.value = ''
+                }}
+              />
+              <button
+                type="button"
+                className="attachment-button"
+                disabled={uploadingFile}
+                onClick={() => document.getElementById('nexus-file-upload')?.click()}
+                aria-label="Прикрепить файл"
+              >
+                <Paperclip size={19} />
+              </button>
               <input
                 placeholder="Напиши сообщение..."
                 value={message}
