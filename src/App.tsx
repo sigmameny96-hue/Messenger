@@ -814,7 +814,7 @@ export default function App() {
                       BUILT_IN_STICKERS.includes(msg.text as typeof BUILT_IN_STICKERS[number]) ? (
                         <img
                           className="message-sticker-image"
-                          src={`/stickers/${msg.text}.svg`}
+                          src={`/stickers/${msg.text}.png`}
                           alt="Стикер"
                         />
                       ) : (
@@ -848,7 +848,7 @@ export default function App() {
                         setShowStickerPicker(false)
                       }}
                     >
-                      <img src={`/stickers/${sticker}.svg`} alt={sticker} />
+                      <img src={`/stickers/${sticker}.png`} alt={sticker} />
                     </button>
                   ))}
                 </div>
