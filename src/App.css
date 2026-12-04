@@ -1426,3 +1426,23 @@ button:disabled {
   font-size: 28px;
   cursor: pointer;
 }
+
+.presence-text {
+  color: #8492ad;
+  font-size: 11px;
+}
+
+.presence-text.online,
+.contact-profile-label.online {
+  color: #35d68a;
+}
+
+.presence-text.online::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: #35d68a;
+}

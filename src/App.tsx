@@ -38,7 +38,8 @@ import {
   X,
   Smile,
 } from 'lucide-react'
-import { auth, db } from './firebase'
+import { auth, db, rtdb } from './firebase'
+import { ref, onValue, set, onDisconnect, serverTimestamp as rtdbServerTimestamp } from 'firebase/database'
 import { uploadFile, uploadSticker, getStickerUrl, uploadAvatar, getAvatarUrl } from './storage'
 import './App.css'
 
@@ -55,6 +56,11 @@ type Profile = {
   displayName: string
   photoURL?: string
   photoPath?: string
+}
+
+type Presence = {
+  state?: string
+  last_changed?: number
 }
 
 type Chat = {
@@ -117,11 +123,25 @@ function Avatar({
   )
 }
 
+function formatLastSeen(value?: number) {
+  if (!value) return 'Был(а) недавно'
+  const diff = Date.now() - value
+  if (diff < 60000) return 'Был(а) только что'
+  if (diff < 3600000) return `Был(а) ${Math.floor(diff / 60000)} мин. назад`
+  return `Был(а) ${new Date(value).toLocaleString('ru-RU', {
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  })}`
+}
+
 export default function App() {
   const [user, setUser] = useState<User | null>(null)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [users, setUsers] = useState<Profile[]>([])
+  const [presence, setPresence] = useState<Record<string, Presence>>({})
   const [ownProfile, setOwnProfile] = useState<Profile | null>(null)
   const [chats, setChats] = useState<Chat[]>([])
   const [messages, setMessages] = useState<Message[]>([])
@@ -169,6 +189,43 @@ export default function App() {
         activeChat.participants.includes(u.uid) && u.uid !== user?.uid
       )
     : null
+
+  const activePresence = activeProfile ? presence[activeProfile.uid] : null
+
+  useEffect(() => {
+    if (!user) {
+      setPresence({})
+      return
+    }
+
+    const connectedRef = ref(rtdb, '.info/connected')
+    const userStatusRef = ref(rtdb, `status/${user.uid}`)
+
+    const unsubscribe = onValue(connectedRef, snapshot => {
+      if (snapshot.val() !== true) return
+
+      onDisconnect(userStatusRef).set({
+        state: 'offline',
+        last_changed: rtdbServerTimestamp(),
+      }).then(() => set(userStatusRef, {
+        state: 'online',
+        last_changed: rtdbServerTimestamp(),
+      })).catch(e => setError(e.message))
+    })
+
+    return () => unsubscribe()
+  }, [user])
+
+  useEffect(() => {
+    if (!user) {
+      setPresence({})
+      return
+    }
+
+    return onValue(ref(rtdb, 'status'), snapshot => {
+      setPresence(snapshot.val() || {})
+    }, e => setError(e.message))
+  }, [user])
 
   useEffect(() => {
     return onAuthStateChanged(auth, async currentUser => {
@@ -939,6 +996,9 @@ export default function App() {
                 <div className="conversation-person">
                   <b>{activeProfile?.displayName || activeProfile?.username || 'Пользователь'}</b>
                   <span>@{activeProfile?.username || 'user'}</span>
+                  <span className={`presence-text ${activePresence?.state === 'online' ? 'online' : ''}`}>
+                    {activePresence?.state === 'online' ? 'В сети' : formatLastSeen(activePresence?.last_changed)}
+                  </span>
                 </div>
               </button>
             </header>
@@ -964,7 +1024,9 @@ export default function App() {
                   />
                   <h2>{activeProfile.displayName || 'Пользователь'}</h2>
                   <p>@{activeProfile.username || 'user'}</p>
-                  <span className="contact-profile-label">Профиль NEXUS</span>
+                  <span className={`contact-profile-label ${activePresence?.state === 'online' ? 'online' : ''}`}>
+                    {activePresence?.state === 'online' ? 'В сети' : formatLastSeen(activePresence?.last_changed)}
+                  </span>
                 </div>
               </div>
             )}
