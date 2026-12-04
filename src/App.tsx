@@ -162,6 +162,8 @@ export default function App() {
     )
   })
 
+  const [showContactProfile, setShowContactProfile] = useState(false)
+
   const activeProfile = activeChat
     ? users.find(u =>
         activeChat.participants.includes(u.uid) && u.uid !== user?.uid
@@ -926,15 +928,46 @@ export default function App() {
               >
                 <ArrowLeft size={21} />
               </button>
-              <Avatar
-                name={activeProfile?.displayName || activeProfile?.username || 'П'}
-                photoURL={activeProfile?.photoURL}
-              />
-              <div className="conversation-person">
-                <b>{activeProfile?.displayName || activeProfile?.username || 'Пользователь'}</b>
-                <span>@{activeProfile?.username || 'user'}</span>
-              </div>
+              <button
+                className="conversation-person-button"
+                onClick={() => setShowContactProfile(true)}
+              >
+                <Avatar
+                  name={activeProfile?.displayName || activeProfile?.username || 'П'}
+                  photoURL={activeProfile?.photoURL}
+                />
+                <div className="conversation-person">
+                  <b>{activeProfile?.displayName || activeProfile?.username || 'Пользователь'}</b>
+                  <span>@{activeProfile?.username || 'user'}</span>
+                </div>
+              </button>
             </header>
+
+            {showContactProfile && activeProfile && (
+              <div
+                className="contact-profile-overlay"
+                onClick={() => setShowContactProfile(false)}
+              >
+                <div
+                  className="contact-profile-card"
+                  onClick={e => e.stopPropagation()}
+                >
+                  <button
+                    className="contact-profile-close"
+                    onClick={() => setShowContactProfile(false)}
+                  >
+                    ×
+                  </button>
+                  <Avatar
+                    name={activeProfile.displayName || activeProfile.username || 'П'}
+                    photoURL={activeProfile.photoURL}
+                  />
+                  <h2>{activeProfile.displayName || 'Пользователь'}</h2>
+                  <p>@{activeProfile.username || 'user'}</p>
+                  <span className="contact-profile-label">Профиль NEXUS</span>
+                </div>
+              </div>
+            )}
 
             <div className="messages-area">
               <div className="messages-date">НАЧАЛО ПЕРЕПИСКИ</div>
