@@ -39,7 +39,7 @@ import {
   Smile,
 } from 'lucide-react'
 import { auth, db } from './firebase'
-import { uploadFile, uploadSticker, getStickerUrl } from './storage'
+import { uploadFile, uploadSticker, getStickerUrl, uploadAvatar, getAvatarUrl } from './storage'
 import './App.css'
 
 type CustomSticker = {
@@ -54,6 +54,7 @@ type Profile = {
   username: string
   displayName: string
   photoURL?: string
+  photoPath?: string
 }
 
 type Chat = {
@@ -138,6 +139,8 @@ export default function App() {
   const [editName, setEditName] = useState('')
   const [editUsername, setEditUsername] = useState('')
   const [editPhoto, setEditPhoto] = useState('')
+  const [editPhotoPath, setEditPhotoPath] = useState('')
+  const [avatarUploading, setAvatarUploading] = useState(false)
   const [page, setPage] = useState<'chats' | 'contacts' | 'profile'>('chats')
 
   const filteredUsers = users.filter(profile => {
@@ -204,7 +207,13 @@ export default function App() {
     if (!user) return
     return onSnapshot(doc(db, 'users', user.uid), snapshot => {
       if (snapshot.exists()) {
-        setOwnProfile(snapshot.data() as Profile)
+        const profile = snapshot.data() as Profile
+        setOwnProfile(profile)
+        if (profile.photoPath) {
+          getAvatarUrl(profile.photoPath).then(url => {
+            setOwnProfile(current => current ? { ...current, photoURL: url } : current)
+          }).catch(e => setError(e.message))
+        }
       }
     }, e => setError(e.message))
   }, [user])
@@ -212,11 +221,18 @@ export default function App() {
   useEffect(() => {
     if (!user) return
     return onSnapshot(collection(db, 'users'), snapshot => {
-      setUsers(
-        snapshot.docs
-          .map(d => d.data() as Profile)
-          .filter(profile => profile.uid !== user.uid)
-      )
+      const profiles = snapshot.docs
+        .map(d => d.data() as Profile)
+        .filter(profile => profile.uid !== user.uid)
+
+      Promise.all(profiles.map(async profile => {
+        if (!profile.photoPath) return profile
+        try {
+          return { ...profile, photoURL: await getAvatarUrl(profile.photoPath) }
+        } catch {
+          return profile
+        }
+      })).then(setUsers)
     }, e => setError(e.message))
   }, [user])
 
@@ -377,6 +393,7 @@ export default function App() {
       setEditName(ownProfile.displayName || '')
       setEditUsername(ownProfile.username || '')
       setEditPhoto(ownProfile.photoURL || '')
+      setEditPhotoPath(ownProfile.photoPath || '')
     }
   }, [ownProfile])
 
@@ -436,6 +453,7 @@ export default function App() {
         displayName: cleanName,
         username: cleanUsername,
         photoURL: editPhoto.trim(),
+        photoPath: editPhotoPath,
         updatedAt: serverTimestamp(),
       }, { merge: true })
 
@@ -762,6 +780,7 @@ export default function App() {
                     setEditName(ownProfile?.displayName || '')
                     setEditUsername(ownProfile?.username || '')
                     setEditPhoto(ownProfile?.photoURL || '')
+                    setEditPhotoPath(ownProfile?.photoPath || '')
                     setEditingProfile(true)
                   }}
                 >
@@ -786,7 +805,31 @@ export default function App() {
                   placeholder="username"
                 />
 
-                <label>Ссылка на аватар</label>
+                <label>Выбрать фото из файлов</label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  disabled={avatarUploading}
+                  onChange={async e => {
+                    const input = e.currentTarget
+                    const file = input.files?.[0]
+                    if (!file) return
+                    try {
+                      setAvatarUploading(true)
+                      setError('')
+                      const uploaded = await uploadAvatar(file)
+                      setEditPhotoPath(uploaded.path)
+                      setEditPhoto(uploaded.url)
+                    } catch (err: any) {
+                      setError(err.message || 'Не удалось загрузить фото')
+                    } finally {
+                      setAvatarUploading(false)
+                      input.value = ''
+                    }
+                  }}
+                />
+                {avatarUploading && <p>Загружаем фото...</p>}
+                <label>Или ссылка на аватар</label>
                 <input
                   value={editPhoto}
                   onChange={e => setEditPhoto(e.target.value)}
@@ -1012,7 +1055,7 @@ export default function App() {
                         onEmojiClick={emojiData => setMessage(value => value + emojiData.emoji)}
                         width="100%"
                         height={300}
-                        searchPlaceHolder="Поиск эмодзи"
+                        searchDisabled
                         previewConfig={{ showPreview: false }}
                         lazyLoadEmojis
                       />

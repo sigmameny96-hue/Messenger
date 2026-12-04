@@ -88,3 +88,43 @@ export async function getStickerUrl(path: string) {
 
   return data.signedUrl
 }
+
+export async function uploadAvatar(file: File) {
+  const user = auth.currentUser
+  if (!user) throw new Error('Нужно войти в аккаунт')
+
+  if (!file.type.startsWith('image/')) {
+    throw new Error('Выбери изображение')
+  }
+
+  if (file.size > 5 * 1024 * 1024) {
+    throw new Error('Фото должно быть не больше 5 МБ')
+  }
+
+  const extension = file.name.split('.').pop()?.toLowerCase() || 'jpg'
+  const path = `${user.uid}/avatars/${Date.now()}-${Math.random().toString(36).slice(2)}.${extension}`
+
+  const { error } = await supabase.storage.from(BUCKET).upload(path, file, {
+    contentType: file.type,
+    upsert: false,
+  })
+
+  if (error) throw error
+
+  const { data, error: urlError } = await supabase.storage
+    .from(BUCKET)
+    .createSignedUrl(path, 60 * 60 * 24 * 7)
+
+  if (urlError) throw urlError
+
+  return { path, url: data.signedUrl }
+}
+
+export async function getAvatarUrl(path: string) {
+  const { data, error } = await supabase.storage
+    .from(BUCKET)
+    .createSignedUrl(path, 60 * 60 * 24 * 7)
+
+  if (error) throw error
+  return data.signedUrl
+}
