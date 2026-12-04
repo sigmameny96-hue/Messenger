@@ -35,6 +35,8 @@ import {
   Paperclip,
   Settings,
   Check,
+  Sun,
+  Moon,
   X,
   Smile,
 } from 'lucide-react'
@@ -162,6 +164,15 @@ export default function App() {
   const [editPhotoPath, setEditPhotoPath] = useState('')
   const [avatarUploading, setAvatarUploading] = useState(false)
   const [page, setPage] = useState<'chats' | 'contacts' | 'profile'>('chats')
+  const [theme, setTheme] = useState<'dark' | 'light'>(() => {
+    return localStorage.getItem('nexus-theme') === 'light' ? 'light' : 'dark'
+  })
+
+  function toggleTheme() {
+    const next = theme === 'dark' ? 'light' : 'dark'
+    setTheme(next)
+    localStorage.setItem('nexus-theme', next)
+  }
 
   const filteredUsers = users.filter(profile => {
     const value = search.trim().toLowerCase().replace(/^@/, '')
@@ -690,7 +701,7 @@ export default function App() {
   const myName = ownProfile?.displayName || ownProfile?.username || 'Пользователь'
 
   return (
-    <main className={`app-shell ${activeChat ? 'has-active-chat' : ''}`}>
+    <main className={`app-shell ${activeChat ? 'has-active-chat' : ''} ${theme === 'light' ? 'light-theme' : ''}`}>
       <aside className={`sidebar ${activeChat ? 'sidebar-hidden' : ''}`}>
         <div className="brand-row">
           <div className="brand-icon small-brand">
@@ -950,6 +961,10 @@ export default function App() {
           >
             <UserRound size={20} />
             <span>Профиль</span>
+          </button>
+          <button onClick={toggleTheme} title="Переключить тему">
+            {theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}
+            <span>{theme === 'dark' ? 'Светлая' : 'Тёмная'}</span>
           </button>
         </nav>
       </aside>

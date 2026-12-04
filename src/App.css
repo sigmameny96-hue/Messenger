@@ -1446,3 +1446,88 @@ button:disabled {
   border-radius: 50%;
   background: #35d68a;
 }
+
+/* NEXUS LIGHT THEME */
+.app-shell.light-theme {
+  color: #202a40;
+  background: #eef2fa;
+}
+
+.light-theme .sidebar {
+  background: #ffffff;
+  border-right-color: #dce3ef;
+}
+
+.light-theme .conversation {
+  background: #f1f4fa;
+}
+
+.light-theme .sidebar-heading p,
+.light-theme .brand-caption,
+.light-theme .section-label,
+.light-theme .bottom-nav button {
+  color: #68758d;
+}
+
+.light-theme .search-box {
+  background: #f0f3f9;
+  border-color: #dce3ef;
+}
+
+.light-theme .search-box input {
+  color: #202a40;
+}
+
+.light-theme .chat-item {
+  color: #202a40;
+}
+
+.light-theme .chat-item:hover {
+  background: #edf1f8;
+}
+
+.light-theme .chat-item.selected {
+  background: #e5edff;
+  border-color: #cbd9ff;
+}
+
+.light-theme .chat-preview,
+.light-theme .chat-item-top small {
+  color: #697791;
+}
+
+.light-theme .empty-state b {
+  color: #26334c;
+}
+
+.light-theme .bottom-nav {
+  border-top-color: #dce3ef;
+}
+
+.light-theme .bottom-nav button.nav-active {
+  color: #376fe0;
+}
+
+.light-theme .welcome-screen h1,
+.light-theme .welcome-screen p {
+  color: #26334c;
+}
+
+.light-theme .conversation-header {
+  background: #ffffff;
+  border-bottom-color: #dce3ef;
+}
+
+.light-theme .message-input,
+.light-theme .message-input input {
+  color: #202a40;
+}
+
+.light-theme .contact-profile-card {
+  background: #ffffff;
+  color: #202a40;
+}
+
+.light-theme .contact-profile-label {
+  color: #64728a;
+}
