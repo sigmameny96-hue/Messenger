@@ -1,5 +1,6 @@
 
 import { useEffect, useState } from 'react'
+import EmojiPicker from 'emoji-picker-react'
 import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
@@ -127,6 +128,7 @@ export default function App() {
   const [message, setMessage] = useState('')
   const [uploadingFile, setUploadingFile] = useState(false)
   const [showStickerPicker, setShowStickerPicker] = useState(false)
+  const [activePickerTab, setActivePickerTab] = useState<'stickers' | 'emoji'>('stickers')
   const [customStickers, setCustomStickers] = useState<CustomSticker[]>([])
   const [search, setSearch] = useState('')
   const [error, setError] = useState('')
@@ -957,48 +959,65 @@ export default function App() {
             >
               {showStickerPicker && (
                 <div className="sticker-picker">
-                  <button
-                    type="button"
-                    className="sticker-add-button"
-                    onClick={() => document.getElementById('nexus-sticker-upload')?.click()}
-                  >
-                    + Добавить стикер
-                  </button>
-                  {customStickers.map(sticker => (
-                    <div className="custom-sticker-item" key={sticker.id}>
-                      <button
-                        type="button"
-                        title={sticker.name}
-                        onClick={() => {
-                          void sendCustomSticker(sticker)
-                          setShowStickerPicker(false)
-                        }}
-                      >
-                        {sticker.url && <img src={sticker.url} alt={sticker.name} />}
-                      </button>
-                      <button
-                        type="button"
-                        className="custom-sticker-delete"
-                        title="Убрать из коллекции"
-                        onClick={() => void removeCustomSticker(sticker)}
-                      >
-                        ×
-                      </button>
-                    </div>
-                  ))}
-                  {BUILT_IN_STICKERS.map(sticker => (
-                    <button
-                      key={sticker}
-                      type="button"
-                      title={sticker}
-                      onClick={() => {
-                        void sendSticker(sticker)
-                        setShowStickerPicker(false)
-                      }}
-                    >
-                      <img src={`/stickers/${sticker}.png`} alt={sticker} />
+                  <div className="sticker-picker-tabs">
+                    <button type="button" className={activePickerTab === 'stickers' ? 'active' : ''} onClick={() => setActivePickerTab('stickers')}>
+                      Стикеры
                     </button>
-                  ))}
+                    <button type="button" className={activePickerTab === 'emoji' ? 'active' : ''} onClick={() => setActivePickerTab('emoji')}>
+                      Эмодзи
+                    </button>
+                  </div>
+
+                  {activePickerTab === 'stickers' ? (
+                    <div className="sticker-picker-stickers">
+                      <div className="custom-stickers-area">
+                        <div className="custom-stickers-grid">
+                          <button type="button" className="sticker-add-tile" onClick={() => document.getElementById('nexus-sticker-upload')?.click()}>
+                            <Plus size={27} />
+                            <span>Добавить</span>
+                          </button>
+                          {customStickers.map(sticker => (
+                            <div className="custom-sticker-item" key={sticker.id}>
+                              <button type="button" className="custom-sticker-choice" title={sticker.name} onClick={() => {
+                                void sendCustomSticker(sticker)
+                                setShowStickerPicker(false)
+                              }}>
+                                {sticker.url && <img src={sticker.url} alt={sticker.name} />}
+                              </button>
+                              <button type="button" className="custom-sticker-delete" title="Убрать из коллекции" onClick={() => void removeCustomSticker(sticker)}>
+                                ×
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="built-in-stickers-area">
+                        <div className="built-in-stickers-title">Стандартные стикеры</div>
+                        <div className="built-in-stickers-grid">
+                          {BUILT_IN_STICKERS.map(sticker => (
+                            <button key={sticker} type="button" className="built-in-sticker-choice" title={sticker} onClick={() => {
+                              void sendSticker(sticker)
+                              setShowStickerPicker(false)
+                            }}>
+                              <img src={`/stickers/${sticker}.png`} alt={sticker} />
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="sticker-emoji-area">
+                      <EmojiPicker
+                        onEmojiClick={emojiData => setMessage(value => value + emojiData.emoji)}
+                        width="100%"
+                        height={300}
+                        searchPlaceHolder="Поиск эмодзи"
+                        previewConfig={{ showPreview: false }}
+                        lazyLoadEmojis
+                      />
+                    </div>
+                  )}
                 </div>
               )}
               <input
