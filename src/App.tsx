@@ -34,6 +34,7 @@ import {
   Settings,
   Check,
   X,
+  Smile,
 } from 'lucide-react'
 import { auth, db } from './firebase'
 import { uploadFile } from './storage'
@@ -57,7 +58,7 @@ type Message = {
   id: string
   senderId: string
   text: string
-  type?: 'text' | 'file'
+  type?: 'text' | 'file' | 'sticker'
   fileURL?: string
   fileName?: string
   mimeType?: string
@@ -109,6 +110,7 @@ export default function App() {
   const [activeChat, setActiveChat] = useState<Chat | null>(null)
   const [message, setMessage] = useState('')
   const [uploadingFile, setUploadingFile] = useState(false)
+  const [showStickerPicker, setShowStickerPicker] = useState(false)
   const [search, setSearch] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
@@ -413,6 +415,32 @@ export default function App() {
       setError(e.message || 'Не удалось загрузить файл')
     } finally {
       setUploadingFile(false)
+    }
+  }
+
+
+  async function sendSticker(sticker: string) {
+    if (!user || !activeChat) return
+
+    try {
+      setError('')
+      await addDoc(
+        collection(db, 'chats', activeChat.id, 'messages'),
+        {
+          senderId: user.uid,
+          text: sticker,
+          type: 'sticker',
+          createdAt: serverTimestamp(),
+        }
+      )
+
+      await updateDoc(doc(db, 'chats', activeChat.id), {
+        lastMessage: 'Стикер ' + sticker,
+        lastMessageAt: serverTimestamp(),
+        lastSenderId: user.uid,
+      })
+    } catch (e: any) {
+      setError(e.message || 'Не удалось отправить стикер')
     }
   }
 
@@ -773,6 +801,8 @@ export default function App() {
                           <span>📎 {msg.fileName || msg.text}</span>
                         )}
                       </a>
+                    ) : msg.type === 'sticker' ? (
+                      <div className="message-sticker">{msg.text}</div>
                     ) : (
                       <div>{msg.text}</div>
                     )}
@@ -789,6 +819,22 @@ export default function App() {
                 sendMessage()
               }}
             >
+              {showStickerPicker && (
+                <div className="sticker-picker">
+                  {['😀', '😂', '🥹', '😍', '😎', '🤔', '😭', '🔥', '❤️', '👍', '👎', '💀', '🎉', '🤝', '🤡', '🚀'].map((sticker, index) => (
+                    <button
+                      key={index}
+                      type="button"
+                      onClick={() => {
+                        void sendSticker(sticker)
+                        setShowStickerPicker(false)
+                      }}
+                    >
+                      {sticker}
+                    </button>
+                  ))}
+                </div>
+              )}
               <input
                 id="nexus-file-upload"
                 type="file"
@@ -799,6 +845,14 @@ export default function App() {
                   e.currentTarget.value = ''
                 }}
               />
+              <button
+                type="button"
+                className="sticker-button"
+                onClick={() => setShowStickerPicker(value => !value)}
+                aria-label="Открыть стикеры"
+              >
+                <Smile size={20} />
+              </button>
               <button
                 type="button"
                 className="attachment-button"
