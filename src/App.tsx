@@ -9,6 +9,7 @@ import {
 } from 'firebase/auth'
 import {
   collection,
+  deleteDoc,
   doc,
   getDoc,
   setDoc,
@@ -37,8 +38,15 @@ import {
   Smile,
 } from 'lucide-react'
 import { auth, db } from './firebase'
-import { uploadFile } from './storage'
+import { uploadFile, uploadSticker, getStickerUrl } from './storage'
 import './App.css'
+
+type CustomSticker = {
+  id: string
+  path: string
+  name: string
+  url?: string
+}
 
 type Profile = {
   uid: string
@@ -119,6 +127,7 @@ export default function App() {
   const [message, setMessage] = useState('')
   const [uploadingFile, setUploadingFile] = useState(false)
   const [showStickerPicker, setShowStickerPicker] = useState(false)
+  const [customStickers, setCustomStickers] = useState<CustomSticker[]>([])
   const [search, setSearch] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
@@ -236,25 +245,129 @@ export default function App() {
     }, e => setError(e.message))
   }, [user, activeChat?.id])
 
+  async function addCustomSticker(file: File) {
+    if (!user) return
+    if (!file.type.startsWith('image/')) {
+      setError('Выбери изображение')
+      return
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setError('Стикер должен быть меньше 5 МБ')
+      return
+    }
+
+    try {
+      setUploadingFile(true)
+      setError('')
+      const uploaded = await uploadSticker(file)
+      await addDoc(collection(db, 'users', user.uid, 'stickers'), {
+        path: uploaded.path,
+        name: uploaded.name,
+        createdAt: serverTimestamp(),
+      })
+    } catch (e: any) {
+      setError(e.message || 'Не удалось добавить стикер')
+    } finally {
+      setUploadingFile(false)
+    }
+  }
+
+  async function sendCustomSticker(sticker: CustomSticker) {
+    if (!user || !activeChat) return
+
+    try {
+      await addDoc(
+        collection(db, 'chats', activeChat.id, 'messages'),
+        {
+          senderId: user.uid,
+          text: sticker.name,
+          type: 'sticker',
+          storagePath: sticker.path,
+          createdAt: serverTimestamp(),
+        }
+      )
+
+      await updateDoc(doc(db, 'chats', activeChat.id), {
+        lastMessage: 'Стикер',
+        lastMessageAt: serverTimestamp(),
+        lastSenderId: user.uid,
+      })
+    } catch (e: any) {
+      setError(e.message || 'Не удалось отправить стикер')
+    }
+  }
+
+  async function removeCustomSticker(sticker: CustomSticker) {
+    if (!user) return
+
+    try {
+      await deleteDoc(
+        doc(db, 'users', user.uid, 'stickers', sticker.id)
+      )
+    } catch (e: any) {
+      setError(e.message || 'Не удалось удалить стикер')
+    }
+  }
+
+  useEffect(() => {
+    if (!user) {
+      setCustomStickers([])
+      return
+    }
+
+    return onSnapshot(
+      collection(db, 'users', user.uid, 'stickers'),
+      snapshot => {
+        void Promise.all(snapshot.docs.map(async d => {
+          const data = d.data() as Omit<CustomSticker, 'id'>
+          let url = ''
+          try {
+            url = await getStickerUrl(data.path)
+          } catch (e) {
+            console.error('Не удалось загрузить стикер', e)
+          }
+          return { id: d.id, ...data, url }
+        })).then(setCustomStickers)
+      },
+      e => setError(e.message)
+    )
+  }, [user])
+
   useEffect(() => {
     if (!user || !activeChat) {
       setMessages([])
       return
     }
 
+    let cancelled = false
     const q = query(
       collection(db, 'chats', activeChat.id, 'messages'),
       orderBy('createdAt', 'asc')
     )
 
-    return onSnapshot(q, snapshot => {
-      setMessages(
-        snapshot.docs.map(d => ({
-          id: d.id,
-          ...d.data(),
-        })) as Message[]
-      )
+    const unsubscribe = onSnapshot(q, snapshot => {
+      void Promise.all(snapshot.docs.map(async d => {
+        const data = d.data() as Omit<Message, 'id'>
+        let fileURL = data.fileURL
+
+        if (data.type === 'sticker' && data.storagePath) {
+          try {
+            fileURL = await getStickerUrl(data.storagePath)
+          } catch (e) {
+            console.error('Не удалось получить стикер', e)
+          }
+        }
+
+        return { id: d.id, ...data, fileURL } as Message
+      })).then(list => {
+        if (!cancelled) setMessages(list)
+      })
     }, e => setError(e.message))
+
+    return () => {
+      cancelled = true
+      unsubscribe()
+    }
   }, [user, activeChat?.id])
 
   useEffect(() => {
@@ -811,7 +924,13 @@ export default function App() {
                         )}
                       </a>
                     ) : msg.type === 'sticker' ? (
-                      BUILT_IN_STICKERS.includes(msg.text as typeof BUILT_IN_STICKERS[number]) ? (
+                      msg.storagePath && msg.fileURL ? (
+                        <img
+                          className="message-sticker-image"
+                          src={msg.fileURL}
+                          alt="Стикер"
+                        />
+                      ) : BUILT_IN_STICKERS.includes(msg.text as typeof BUILT_IN_STICKERS[number]) ? (
                         <img
                           className="message-sticker-image"
                           src={`/stickers/${msg.text}.png`}
@@ -838,6 +957,35 @@ export default function App() {
             >
               {showStickerPicker && (
                 <div className="sticker-picker">
+                  <button
+                    type="button"
+                    className="sticker-add-button"
+                    onClick={() => document.getElementById('nexus-sticker-upload')?.click()}
+                  >
+                    + Добавить стикер
+                  </button>
+                  {customStickers.map(sticker => (
+                    <div className="custom-sticker-item" key={sticker.id}>
+                      <button
+                        type="button"
+                        title={sticker.name}
+                        onClick={() => {
+                          void sendCustomSticker(sticker)
+                          setShowStickerPicker(false)
+                        }}
+                      >
+                        {sticker.url && <img src={sticker.url} alt={sticker.name} />}
+                      </button>
+                      <button
+                        type="button"
+                        className="custom-sticker-delete"
+                        title="Убрать из коллекции"
+                        onClick={() => void removeCustomSticker(sticker)}
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
                   {BUILT_IN_STICKERS.map(sticker => (
                     <button
                       key={sticker}
@@ -853,6 +1001,17 @@ export default function App() {
                   ))}
                 </div>
               )}
+              <input
+                id="nexus-sticker-upload"
+                type="file"
+                accept="image/*"
+                hidden
+                onChange={e => {
+                  const file = e.target.files?.[0]
+                  if (file) void addCustomSticker(file)
+                  e.currentTarget.value = ''
+                }}
+              />
               <input
                 id="nexus-file-upload"
                 type="file"
