@@ -67,6 +67,14 @@ type Message = {
   createdAt?: any
 }
 
+
+const BUILT_IN_STICKERS = [
+  'hello', 'laugh', 'love', 'angry',
+  'sad', 'sleep', 'wow', 'cool',
+  'yes', 'no', 'party', 'think',
+  'shy', 'cry', 'wink', 'hello2',
+] as const
+
 function getTime(value: any) {
   if (!value) return ''
   const date = value.toDate ? value.toDate() : new Date(value)
@@ -421,6 +429,7 @@ export default function App() {
 
   async function sendSticker(sticker: string) {
     if (!user || !activeChat) return
+    if (!BUILT_IN_STICKERS.includes(sticker as typeof BUILT_IN_STICKERS[number])) return
 
     try {
       setError('')
@@ -435,7 +444,7 @@ export default function App() {
       )
 
       await updateDoc(doc(db, 'chats', activeChat.id), {
-        lastMessage: 'Стикер ' + sticker,
+        lastMessage: 'Стикер',
         lastMessageAt: serverTimestamp(),
         lastSenderId: user.uid,
       })
@@ -802,7 +811,15 @@ export default function App() {
                         )}
                       </a>
                     ) : msg.type === 'sticker' ? (
-                      <div className="message-sticker">{msg.text}</div>
+                      BUILT_IN_STICKERS.includes(msg.text as typeof BUILT_IN_STICKERS[number]) ? (
+                        <img
+                          className="message-sticker-image"
+                          src={`/stickers/${msg.text}.svg`}
+                          alt="Стикер"
+                        />
+                      ) : (
+                        <div className="message-sticker">{msg.text}</div>
+                      )
                     ) : (
                       <div>{msg.text}</div>
                     )}
@@ -821,16 +838,17 @@ export default function App() {
             >
               {showStickerPicker && (
                 <div className="sticker-picker">
-                  {['😀', '😂', '🥹', '😍', '😎', '🤔', '😭', '🔥', '❤️', '👍', '👎', '💀', '🎉', '🤝', '🤡', '🚀'].map((sticker, index) => (
+                  {BUILT_IN_STICKERS.map(sticker => (
                     <button
-                      key={index}
+                      key={sticker}
                       type="button"
+                      title={sticker}
                       onClick={() => {
                         void sendSticker(sticker)
                         setShowStickerPicker(false)
                       }}
                     >
-                      {sticker}
+                      <img src={`/stickers/${sticker}.svg`} alt={sticker} />
                     </button>
                   ))}
                 </div>
