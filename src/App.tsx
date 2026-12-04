@@ -729,7 +729,7 @@ export default function App() {
       </aside>
 
       <section className={`conversation ${activeChat ? 'conversation-open' : ''}`}>
-        {error && <div className="error floating-error">{error}</div>}
+        
 
         {!activeChat ? (
           <div className="welcome-screen">

@@ -991,3 +991,67 @@ button:disabled {
   max-height: 260px;
   border-radius: 10px;
 }
+
+/* Исправление панели стикеров NEXUS */
+.message-composer {
+  position: relative;
+  flex-wrap: nowrap;
+}
+
+.sticker-picker {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: calc(100% + 8px);
+  z-index: 50;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  max-height: 220px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px;
+  border: 1px solid #344563;
+  border-radius: 16px;
+  background: #17243a;
+  box-shadow: 0 8px 28px #0008;
+}
+
+.message-composer .sticker-picker button {
+  width: 100%;
+  height: 40px;
+  min-width: 0;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid #344563;
+  border-radius: 10px;
+  background: #263752;
+  color: white;
+  font-size: 25px;
+  line-height: 1;
+}
+
+.message-composer .sticker-picker button:active {
+  background: #38547d;
+  transform: scale(0.95);
+}
+
+.message-composer .sticker-button,
+.message-composer .attachment-button {
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  padding: 0;
+  border: 1px solid #344563;
+  border-radius: 12px;
+  background: #263752;
+}
+
+.message-composer .sticker-button {
+  color: #c5d7ff;
+}
+
+.message-composer .attachment-button {
+  color: #c5d7ff;
+}
